@@ -1,14 +1,14 @@
 /**
  * Cloudflare Pages Function: transparent /api/* proxy.
  *
- * The React frontend is hosted on Cloudflare Pages, while the Express API and
- * the PDF engine stay on the owner's machine and are exposed through a
- * Cloudflare Tunnel / Tailscale Funnel. The tunnel HTTPS origin is provided by
- * the API_ORIGIN environment variable in the Pages project settings.
- *
- * Requests and responses are streamed, so large PDF uploads and downloads do
- * not get buffered in the function.
+ * The React frontend is hosted on Cloudflare Pages while the Express API and
+ * PDF engine stay on the owner's machine. Prefer the stable Tailscale Funnel
+ * origin; a named Cloudflare Tunnel/custom origin can still be supplied with
+ * API_ORIGIN. Temporary trycloudflare.com URLs are intentionally ignored here
+ * because they change whenever the quick tunnel restarts.
  */
+
+const FALLBACK_API_ORIGIN = 'https://ilovepdff.tail6fd0f8.ts.net';
 
 const HOP_BY_HOP = new Set([
   'connection',
@@ -34,7 +34,12 @@ function jsonError(status, code, message) {
 
 export async function onRequest(context) {
   const { request, env } = context;
-  const origin = String(env.API_ORIGIN || '').trim().replace(/\/+$/, '');
+  const configured = String(env.API_ORIGIN || '').trim().replace(/\/+$/, '');
+  // Quick-tunnel hostnames are temporary; use the stable Tailscale Funnel
+  // unless a non-trycloudflare origin has been configured.
+  const origin = configured && !/^https:\/\/[^/]+\.trycloudflare\.com$/i.test(configured)
+    ? configured
+    : FALLBACK_API_ORIGIN;
   if (!origin) {
     return jsonError(
       503,
