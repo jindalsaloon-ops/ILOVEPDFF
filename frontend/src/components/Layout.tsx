@@ -1,6 +1,8 @@
 import { Outlet } from 'react-router-dom';
 import { Header } from './Header';
 import { Footer } from './Footer';
+import { CookieConsent } from './CookieConsent';
+import { AdSenseLoader } from './AdSenseLoader';
 
 export function Layout() {
   return (
@@ -13,6 +15,8 @@ export function Layout() {
         <Outlet />
       </main>
       <Footer />
+      <CookieConsent />
+      <AdSenseLoader />
     </div>
   );
 }

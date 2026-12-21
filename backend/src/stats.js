@@ -5,24 +5,75 @@ import path from 'node:path';
  * Lightweight, privacy-friendly site statistics.
  *
  * - `totalVisits` is a lifetime counter persisted to disk (DATA_DIR/stats.json).
+ * - `dailyVisits` is a per-day breakdown of counted visits (bounded history) in
+ *   the configured `timeZone` (default Asia/Kolkata).
  * - `onlineNow` is the number of browsers that sent a heartbeat in the last
- *   `onlineWindowMs` (no cookies, no IP addresses, no user agents are stored).
+ *   `onlineWindowMs` (kept in memory only).
+ * - No cookies, IP addresses or user agents are stored in the stats file.
  *
  * A "visit" is counted at most once per visitor id every `visitDedupeMs`, so
- * refreshing the page does not inflate the counter.
+ * refreshing the page does not inflate the counters. The browser only sends
+ * the optional visitor id after the visitor has opted in to analytics.
  */
+
+const MAX_DAILY_DAYS = 400;
+const DATE_KEY_RE = /^\d{4}-\d{2}-\d{2}$/;
+const formatterCache = new Map();
+
+function formatterFor(timeZone) {
+  const key = typeof timeZone === 'string' && timeZone.trim() ? timeZone.trim() : 'UTC';
+  if (formatterCache.has(key)) return formatterCache.get(key);
+  let formatter;
+  try {
+    formatter = new Intl.DateTimeFormat('en-CA', {
+      timeZone: key,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    });
+  } catch {
+    formatter = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'UTC',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    });
+  }
+  formatterCache.set(key, formatter);
+  return formatter;
+}
+
+/** Calendar day key (`YYYY-MM-DD`) for a timestamp in the given IANA time zone. */
+export function statsDayKey(now, timeZone = 'UTC') {
+  const parts = formatterFor(timeZone).formatToParts(new Date(now));
+  const get = (type) => parts.find((part) => part.type === type)?.value || '';
+  return `${get('year')}-${get('month')}-${get('day')}`;
+}
+
 export function createStatsStore({
   dataDir,
+  timeZone = 'UTC',
   onlineWindowMs = 50_000,
   visitDedupeMs = 30 * 60_000,
   saveDelayMs = 2_000,
+  clock = () => Date.now(),
 } = {}) {
   const file = path.join(dataDir, 'stats.json');
+  const effectiveTimeZone = typeof timeZone === 'string' && timeZone.trim() ? timeZone.trim() : 'UTC';
   let totalVisits = 0;
+  let dailyVisits = {};
+
   try {
     const raw = JSON.parse(fs.readFileSync(file, 'utf8'));
     if (Number.isFinite(raw?.totalVisits) && raw.totalVisits >= 0) {
       totalVisits = Math.floor(raw.totalVisits);
+    }
+    if (raw?.dailyVisits && typeof raw.dailyVisits === 'object' && !Array.isArray(raw.dailyVisits)) {
+      for (const [day, count] of Object.entries(raw.dailyVisits)) {
+        if (DATE_KEY_RE.test(day) && Number.isFinite(count) && count >= 0) {
+          dailyVisits[day] = Math.floor(count);
+        }
+      }
     }
   } catch {
     /* first run or unreadable file: start from zero */
@@ -34,7 +85,16 @@ export function createStatsStore({
   const counted = new Map();
   let saveTimer = null;
 
-  function prune(now = Date.now()) {
+  function trimDailyVisits() {
+    const days = Object.keys(dailyVisits).sort();
+    while (days.length > MAX_DAILY_DAYS) {
+      const oldest = days.shift();
+      delete dailyVisits[oldest];
+    }
+  }
+  trimDailyVisits();
+
+  function prune(now = clock()) {
     const onlineCutoff = now - onlineWindowMs * 4;
     for (const [id, seen] of online) {
       if (seen < onlineCutoff) online.delete(id);
@@ -45,13 +105,19 @@ export function createStatsStore({
     }
   }
 
-  function snapshot(now = Date.now()) {
+  function snapshot(now = clock()) {
     prune(now);
     let onlineNow = 0;
     for (const seen of online.values()) {
       if (now - seen <= onlineWindowMs) onlineNow += 1;
     }
-    return { totalVisits, onlineNow };
+    const today = statsDayKey(now, effectiveTimeZone);
+    return {
+      totalVisits,
+      visitsToday: dailyVisits[today] || 0,
+      onlineNow,
+      day: today,
+    };
   }
 
   function persistNow() {
@@ -62,7 +128,10 @@ export function createStatsStore({
     try {
       fs.mkdirSync(dataDir, { recursive: true });
       const tmp = `${file}.${process.pid}.tmp`;
-      fs.writeFileSync(tmp, JSON.stringify({ totalVisits, updatedAt: new Date().toISOString() }));
+      fs.writeFileSync(
+        tmp,
+        JSON.stringify({ totalVisits, dailyVisits, timeZone: effectiveTimeZone, updatedAt: new Date().toISOString() }),
+      );
       fs.renameSync(tmp, file);
     } catch {
       /* statistics must never break a request */
@@ -83,11 +152,15 @@ export function createStatsStore({
    * Returns the current public counters.
    */
   function presence(visitorId, { visit = false } = {}) {
-    const now = Date.now();
+    const now = clock();
+    prune(now);
     online.set(visitorId, now);
     if (visit && !counted.has(visitorId)) {
       counted.set(visitorId, now);
       totalVisits += 1;
+      const today = statsDayKey(now, effectiveTimeZone);
+      dailyVisits[today] = (dailyVisits[today] || 0) + 1;
+      trimDailyVisits();
       scheduleSave();
     }
     return snapshot(now);

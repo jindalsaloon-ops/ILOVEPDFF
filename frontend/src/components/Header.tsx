@@ -11,6 +11,7 @@ const NAV_LINKS = [
   { label: 'Edit', to: '/?category=edit#tools' },
   { label: 'Security', to: '/?category=security#tools' },
   { label: 'How it works', to: '/#how-it-works' },
+  { label: 'Blog', to: '/blog' },
 ];
 
 export function Header() {

@@ -55,6 +55,7 @@ services:
       MAX_QUEUE: "${MAX_QUEUE:-25}"
       RATE_LIMIT_PER_MIN: "${RATE_LIMIT_PER_MIN:-60}"
       TRUST_PROXY: "${TRUST_PROXY:-true}"
+      STATS_TIMEZONE: "${STATS_TIMEZONE:-Asia/Kolkata}"
       STUDIO_ENABLED: "${STUDIO_ENABLED:-false}"
     ports:
       # Bound to localhost by default: use Tailscale (or set APP_BIND=0.0.0.0 for LAN).

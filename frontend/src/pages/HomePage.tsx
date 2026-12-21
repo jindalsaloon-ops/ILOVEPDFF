@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useSearchParams } from 'react-router-dom';
 import {
   ArrowRight,
+  Calendar,
   Check,
   CloudOff,
   Download,
@@ -29,26 +30,13 @@ import {
   type ToolMeta,
 } from '../data/tools';
 import { useSite } from '../context/SiteContext';
+import { useConsent } from '../context/ConsentContext';
 import { ToolCard } from '../components/ToolCard';
 import { Faq, type FaqItem } from '../components/Faq';
+import { AdSlot } from '../components/AdSlot';
 import { cx } from '../lib/format';
-import { sendPresence, type SiteStats } from '../lib/api';
-
-const VISITOR_KEY = 'ILOVEPDFF_visitor_id';
-
-function getVisitorId(): string {
-  try {
-    const existing = window.localStorage.getItem(VISITOR_KEY) || '';
-    if (/^[A-Za-z0-9_-]{8,64}$/.test(existing)) return existing;
-    const fresh = (crypto.randomUUID?.() || `${Date.now().toString(36)}${Math.random().toString(36).slice(2)}`)
-      .replace(/[^A-Za-z0-9_-]/g, '')
-      .slice(0, 48);
-    window.localStorage.setItem(VISITOR_KEY, fresh);
-    return fresh;
-  } catch {
-    return `anon_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`.slice(0, 48);
-  }
-}
+import { fetchStats, sendPresence, type SiteStats } from '../lib/api';
+import { getVisitorId } from '../lib/consent';
 
 const VALID_CATEGORIES = new Set([...CATEGORIES.map((category) => category.id), 'all']);
 
@@ -61,12 +49,12 @@ const HOW_STEPS = [
   {
     icon: UploadCloud,
     title: 'Add your file',
-    text: 'Drag and drop it into the browser. It goes straight to the private PDF engine that powers this site.',
+    text: 'Drag and drop it into the browser. Most tools send it to our own PDF engine; Sign PDF stays on your device.',
   },
   {
     icon: Download,
     title: 'Download & go',
-    text: 'Save the result to your device. Temporary files are deleted automatically — nothing is kept.',
+    text: 'Save the result to your device. Temporary server uploads are removed after processing, and the result exists only in this browser tab.',
   },
 ];
 
@@ -74,17 +62,17 @@ const PRIVACY_POINTS = [
   {
     icon: Server,
     title: 'Private PDF engine',
-    text: 'Every file is processed by this site’s own PDF engine. Documents never touch a third-party service.',
+    text: 'Server-side tools run on our own PDF engine. Files are routed through Cloudflare to reach it and are not sent to third-party conversion services.',
   },
   {
     icon: ShieldCheck,
-    title: 'No accounts or trackers',
-    text: 'No signup, no email, no advertising pixels. Open a tool and get straight to work.',
+    title: 'No accounts or third-party trackers',
+    text: 'No signup and no third-party analytics or advertising scripts today. Optional first-party visitor stats run only with your consent.',
   },
   {
     icon: CloudOff,
     title: 'Temporary by design',
-    text: 'Uploads live only while your file is being processed, then they are removed. Results stay in your browser tab.',
+    text: 'Uploads are held only while your file is processed, then removed from our app’s temporary storage. Results are returned to your browser tab.',
   },
   {
     icon: Globe,
@@ -113,42 +101,68 @@ function matchesQuery(tool: ToolMeta, query: string): boolean {
 
 export function HomePage() {
   const { config } = useSite();
+  const { consent, openSettings } = useConsent();
+  const analyticsAllowed = consent?.analytics === true;
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
   const skipNextScrollRef = useRef(false);
   const [stats, setStats] = useState<SiteStats | null>(null);
 
-  // Live counters: one visit is registered per browser every 30 minutes, and a
-  // heartbeat every 20 seconds keeps this browser counted as "online now".
+  // Public totals are visible to everyone through the read-only /api/stats
+  // endpoint. Only visitors who opted in to Analytics send a heartbeat and are
+  // counted (one visit per browser every 30 minutes, heartbeat every 20s).
   useEffect(() => {
-    const visitorId = getVisitorId();
     let cancelled = false;
-    let visitPending = true;
+    let timer = 0;
 
-    const beat = () => {
+    const refreshPublicStats = () => {
       if (document.visibilityState === 'hidden') return;
-      sendPresence(visitorId, visitPending)
+      fetchStats()
         .then((next) => {
-          visitPending = false;
           if (!cancelled) setStats(next);
         })
         .catch(() => {
-          /* keep the previous numbers if a heartbeat fails */
+          /* keep the previous numbers if a request fails */
         });
     };
 
-    beat();
-    const timer = window.setInterval(beat, 20_000);
+    let beat: () => void = () => {};
+
     const onVisibility = () => {
-      if (document.visibilityState === 'visible') beat();
+      if (document.visibilityState === 'visible') {
+        if (analyticsAllowed) beat();
+        else refreshPublicStats();
+      }
     };
+
+    if (analyticsAllowed) {
+      const visitorId = getVisitorId();
+      let visitPending = true;
+      beat = () => {
+        if (document.visibilityState === 'hidden') return;
+        sendPresence(visitorId, visitPending)
+          .then((next) => {
+            visitPending = false;
+            if (!cancelled) setStats(next);
+          })
+          .catch(() => {
+            /* keep the previous numbers if a heartbeat fails */
+          });
+      };
+      beat();
+      timer = window.setInterval(beat, 20_000);
+    } else {
+      refreshPublicStats();
+      timer = window.setInterval(refreshPublicStats, 30_000);
+    }
+
     document.addEventListener('visibilitychange', onVisibility);
     return () => {
       cancelled = true;
       window.clearInterval(timer);
       document.removeEventListener('visibilitychange', onVisibility);
     };
-  }, []);
+  }, [analyticsAllowed]);
 
   const rawCategory = searchParams.get('category') || 'all';
   const category = (VALID_CATEGORIES.has(rawCategory) ? rawCategory : 'all') as CategoryId | 'all';
@@ -206,7 +220,7 @@ export function HomePage() {
     {
       question: 'Are my files private?',
       answer:
-        'Your files are sent only to this site’s own PDF engine. They are processed in temporary storage and deleted as soon as processing finishes. Nothing is shared with any third party.',
+        'Server-side tools send your files through Cloudflare’s network to our own PDF engine. They are held in temporary storage while processing runs and removed from our app’s temporary folder afterwards. We do not send them to third-party conversion services. See our Privacy Policy for the details and limits.',
     },
     {
       question: 'How large can my files be?',
@@ -225,7 +239,7 @@ export function HomePage() {
     {
       question: 'What happens to my file after I download it?',
       answer:
-        'Nothing is kept. Uploads are deleted right after processing, and the finished result is downloaded straight to your device — it is not stored on the site.',
+        'We do not keep a copy in a document library. The temporary upload is removed after processing, and the finished result is downloaded straight to your device. Read our Privacy Policy for the limits of temporary storage and deletion.',
     },
   ];
 
@@ -242,8 +256,8 @@ export function HomePage() {
               Every <span className="hero-highlight">PDF</span> tool you need, in one place.
             </h1>
             <p className="hero-lead">
-              Merge, compress, convert, sign and protect your documents in just a few clicks. Your files are handled
-              privately and never sent to third-party services.
+              Merge, compress, convert, sign and protect your documents in just a few clicks. Server-side tools run on
+              our own PDF engine, and Sign PDF works entirely in your browser.
             </p>
             <div className="hero-actions">
               <a href="#tools" className="btn btn-primary btn-lg">
@@ -255,7 +269,7 @@ export function HomePage() {
                 <Check size={15} aria-hidden="true" /> No signup
               </li>
               <li>
-                <Check size={15} aria-hidden="true" /> Files deleted automatically
+                <Check size={15} aria-hidden="true" /> Temporary uploads removed
               </li>
               <li>
                 <Check size={15} aria-hidden="true" /> Free to use
@@ -267,10 +281,24 @@ export function HomePage() {
                 <strong>{stats ? stats.onlineNow.toLocaleString() : '—'}</strong> online now
               </span>
               <span className="live-chip">
+                <Calendar size={15} aria-hidden="true" />
+                <strong>{stats ? stats.visitsToday.toLocaleString() : '—'}</strong> visits today
+              </span>
+              <span className="live-chip">
                 <Users size={15} aria-hidden="true" />
                 <strong>{stats ? stats.totalVisits.toLocaleString() : '—'}</strong> total visits
               </span>
             </div>
+            <p className="live-stats-note">
+              {analyticsAllowed ? (
+                <>You’re counted in these live totals. You can change this any time in </>
+              ) : (
+                <>Live totals are visible to everyone, but your visit is not counted until analytics is enabled. </>
+              )}
+              <button type="button" className="live-stats-settings" onClick={openSettings}>
+                {analyticsAllowed ? 'Cookie Settings' : 'Enable analytics'}
+              </button>
+            </p>
           </div>
 
           <div className="hero-art" aria-hidden="true">
@@ -385,7 +413,7 @@ export function HomePage() {
             </div>
             <div className="hero-stat">
               <strong>100%</strong>
-              <span>private processing</span>
+              <span>own engine or in-browser</span>
             </div>
           </div>
         </div>
@@ -540,6 +568,9 @@ export function HomePage() {
         </div>
       </section>
 
+      {/* Responsive ad slot: renders nothing until AdSense is approved, configured and consented. */}
+      <AdSlot placement="home" />
+
       {/* ---------------------------- How it works -------------------------- */}
       <section id="how-it-works" className="how-section">
         <div className="container">
@@ -579,8 +610,9 @@ export function HomePage() {
               <span className="section-eyebrow light">Private by design</span>
               <h2>Your documents stay private.</h2>
               <p>
-                {config.siteName} is a clean, friendly PDF toolkit. Every file is handled by this site’s own private
-                PDF engine, so you get the polish of a modern PDF suite without handing your documents to anyone else.
+                {config.siteName} is a clean, friendly PDF toolkit. Every server-side file is handled by this site’s own
+                private PDF engine, so you get the polish of a modern PDF suite without handing your documents to a
+                third-party conversion service. Sign PDF runs entirely in your browser.
               </p>
               <div className="privacy-actions">
                 <a href="#tools" className="btn btn-light btn-lg">
@@ -625,10 +657,7 @@ export function HomePage() {
           <div className="cta-card">
             <div className="cta-copy">
               <h2>Ready to tidy up your next PDF?</h2>
-              <p>
-                {TOOLS.length} tools, one clean workspace and zero uploads to third parties. Pick a tool and get it
-                done.
-              </p>
+              <p>{TOOLS.length} tools, one clean workspace and no signup. Pick a tool and get it done.</p>
             </div>
             <div className="cta-actions">
               <a href="#tools" className="btn btn-light btn-lg">

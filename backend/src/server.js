@@ -42,12 +42,13 @@ const config = {
     : path.resolve(__dirname, '../public'),
   trustProxy: process.env.TRUST_PROXY || 'true',
   studioEnabled: process.env.STUDIO_ENABLED === 'true',
+  statsTimeZone: process.env.STATS_TIMEZONE || 'Asia/Kolkata',
 };
 
 config.maxFileBytes = config.maxFileSizeMb * 1024 * 1024;
 const tmpDir = path.join(os.tmpdir(), 'ilovepdff-uploads');
 fs.mkdirSync(tmpDir, { recursive: true });
-const statsStore = createStatsStore({ dataDir: config.dataDir });
+const statsStore = createStatsStore({ dataDir: config.dataDir, timeZone: config.statsTimeZone });
 
 function logEvent(event, data = {}) {
   console.log(JSON.stringify({ ts: new Date().toISOString(), event, ...data }));
@@ -265,9 +266,17 @@ app.get('/api/config', (req, res) => {
 
 const VISITOR_ID = /^[A-Za-z0-9_-]{8,64}$/;
 
-// Live, cookie-free counters shown on the home page: total visits and how many
-// browsers are active right now. A visit is counted at most once per visitor id
-// per 30 minutes; heartbeats keep a browser "online" for 50 seconds.
+// Public, read-only aggregate counters. This endpoint never sets a cookie or
+// records a visitor, so totals can be displayed even when analytics consent
+// has not been granted.
+app.get('/api/stats', (req, res) => {
+  res.json(statsStore.snapshot());
+});
+
+// Live, cookie-free counters shown on the home page: online now, visits today
+// and total visits. A visit is counted at most once per visitor id per 30
+// minutes; heartbeats keep a browser "online" for 50 seconds. The frontend
+// only calls this endpoint after the visitor opts in to analytics.
 app.post('/api/presence', express.json({ limit: '1kb' }), rateLimit, (req, res, next) => {
   const visitorId = req.body?.visitorId;
   if (typeof visitorId !== 'string' || !VISITOR_ID.test(visitorId)) {

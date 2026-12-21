@@ -168,12 +168,28 @@ The React frontend can be hosted free on Cloudflare Pages while the Express API 
 - **Pages project root:** `frontend`
 - **Build command:** `npm run build`
 - **Build output directory:** `dist`
-- **Environment variables:** `NODE_VERSION=22` and `API_ORIGIN=<public HTTPS tunnel URL to 127.0.0.1:3000>`
+- **Environment variables:** `NODE_VERSION=22`, `API_ORIGIN=<public HTTPS tunnel URL to 127.0.0.1:3000>` and optionally `VITE_SITE_URL=https://ilovepdff.pages.dev`
 - **Production branch:** `main`
 
 `frontend/functions/api/[[path]].js` is a Pages Function that streams every `/api/*` request to `API_ORIGIN`, so the browser only talks to the Pages domain. Start the local API and expose it with `powershell -ExecutionPolicy Bypass -File .\scripts\cloudflare-tunnel.ps1` (free Cloudflare quick tunnel), then put the printed `https://*.trycloudflare.com` URL into `API_ORIGIN` and redeploy. A quick-tunnel URL changes when the tunnel restarts; for a permanent backend URL use a named Cloudflare Tunnel on your own domain, or Tailscale Funnel (`https://<machine>.<tailnet>.ts.net`).
 
-SEO files (`robots.txt`, `sitemap.xml`, Open Graph image and canonical/OG tags in `index.html`) currently point to `https://ilovepdff.pages.dev`. When a custom domain is connected, update those URLs, `SITE_URL` in `frontend/src/App.tsx` (or set `VITE_SITE_URL`), and `Sitemap:` in `robots.txt`.
+SEO files (`robots.txt`, `sitemap.xml`, Open Graph image and canonical/OG tags in `index.html`) currently point to `https://ilovepdff.pages.dev`. When a custom domain is connected, update those URLs, `VITE_SITE_URL` (or set it in Pages), and `Sitemap:` in `robots.txt`. `frontend/src/data/seo.ts` generates route-specific titles, descriptions, canonical URLs and JSON-LD at runtime.
+
+### Legal pages, cookie consent and AdSense preparation
+
+- **Pages:** `/about`, `/contact`, `/privacy-policy`, `/terms-and-conditions`, `/disclaimer`, `/cookie-policy`, `/blog` and `/blog/:slug` (10 guides). Support email: `sanjaynayak931@gmail.com`. There is no contact form because there is no message-submission backend; the page uses genuine `mailto:` links only.
+- **Consent:** the first-visit banner offers Accept All, Reject Non-Essential and Cookie Settings. Preferences are stored in `localStorage` under `ILOVEPDFF_consent_v1`. The visitor identifier (`ILOVEPDFF_visitor_id`) is created and sent to `/api/presence` only after Analytics consent. Withdrawing analytics removes the identifier and stops heartbeats. Users can reopen settings from the footer or Cookie Policy.
+- **Visitor stats:** `GET /api/stats` returns public totals without setting an identifier, so counts are visible to everyone; only consented browsers send heartbeats. Daily counts use `STATS_TIMEZONE` (default `Asia/Kolkata`).
+- **AdSense (publisher ID configured, loading disabled by default):** The site owner’s real publisher ID, `ca-pub-5194004014793540`, is configured in `frontend/src/lib/ads.ts` and in `frontend/public/ads.txt` (`google.com, pub-5194004014793540, DIRECT, f08c47fec0942fa0`). No advertising script loads while `VITE_ADSENSE_ENABLED=false`.
+- **Consent-gated loader + Auto ads:** `frontend/src/components/AdSenseLoader.tsx` injects the same script as the AdSense snippet (`https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5194004014793540`, async, `crossorigin="anonymous"`) only when `VITE_ADSENSE_ENABLED=true`, `VITE_ADSENSE_AUTO_ADS` is not `false`, and the visitor has granted Advertising consent. Withdrawing consent removes the script and visible ad nodes from the current page.
+- **Manual placements (optional):** `frontend/src/components/AdSlot.tsx` renders responsive `ins.adsbygoogle` units only for valid slot IDs (`VITE_ADSENSE_SLOT_HOME`, `VITE_ADSENSE_SLOT_BLOG`, `VITE_ADSENSE_SLOT_ARTICLE`) and Advertising consent. Manual placements exist only on the home page (between sections) and blog pages, never beside upload/download/tool buttons.
+- **To go live with Auto ads after AdSense approval:**
+  1. In Cloudflare Pages build variables set `VITE_ADSENSE_ENABLED=true` (optionally `VITE_ADSENSE_AUTO_ADS=true`) and redeploy. `VITE_ADSENSE_CLIENT_ID` already falls back to `ca-pub-5194004014793540`.
+  2. In AdSense: **Ads → By site → ilovepdff.pages.dev → Auto ads**, turn Auto ads on and choose formats (In-page is the least intrusive; Overlay/Anchor and Intent-driven formats are optional).
+  3. Add a page exclusion for `/tool/` under Auto ads settings so Google does not inject ads near upload, download, merge or conversion controls.
+  4. Optional: create manual ad units and add their slot IDs only if you want the extra `AdSlot` placements. Auto ads alone do not need slot IDs.
+  5. Confirm the Privacy Policy and Cookie Policy match the live ad setup in the deployed build; their AdSense sections switch wording automatically based on `VITE_ADSENSE_ENABLED`.
+  6. Never use placeholder or fake ads; a failed script load hides the manual slot instead of leaving an empty box.
 
 ## Configuration
 
@@ -189,6 +205,7 @@ Copy `.env.example` to `.env` and edit as needed. All values are optional.
 | `RATE_LIMIT_PER_MIN` | `60` | Requests per minute per client IP. Set `0` to disable. |
 | `STUDIO_ENABLED` | `false` | Set `true` to expose the raw `/studio/` workspace proxy for admin use. While `false`, `/studio` and every path under it return a plain 404. There is no Studio link in the UI either way. |
 | `TRUST_PROXY` | `true` | Trust `X-Forwarded-For` so rate limits apply per client behind Tailscale Serve. |
+| `STATS_TIMEZONE` | `Asia/Kolkata` | IANA time zone used for the “visits today” counter. |
 | `STIRLING_API_KEY` | *(empty)* | Only needed if you enable login on Stirling PDF yourself. |
 
 ### Extra OCR languages
@@ -242,7 +259,8 @@ All tool endpoints accept `multipart/form-data`, return the processed file direc
 | --- | --- | --- |
 | `GET` | `/api/health` | App + engine status (`200` when the engine is up, `503` otherwise). Engine version is not exposed. |
 | `GET` | `/api/config` | Public settings: site name, UI version, file limit. |
-| `POST` | `/api/presence` | Cookie-free counters for the home page: `{ visitorId, visit }` → `{ totalVisits, onlineNow }`. Visits are de-duplicated per browser for 30 minutes; presence uses a 50-second heartbeat. |
+| `GET` | `/api/stats` | Public read-only visitor counters: `{ totalVisits, visitsToday, onlineNow, day }`. Never sets a cookie or records a visitor. |
+| `POST` | `/api/presence` | Opt-in heartbeat and visit count: `{ visitorId, visit }` → `{ totalVisits, visitsToday, onlineNow, day }`. Visits are de-duplicated per browser for 30 minutes; presence uses a 50-second online window. |
 | `GET` | `/api/tools` | List of server-side tools with file limits. |
 | `POST` | `/api/tools/:slug` | Run a tool. Files go in repeated `fileInput` fields; options are regular form fields. |
 
@@ -275,7 +293,8 @@ Supported slugs and their options are defined in [`backend/src/tools.js`](backen
 - **Public Funnel exposure.** If you enable Funnel, put Tailscale ACLs, a reverse-proxy login (Authelia, Cloudflare Access, basic auth, etc.) or network restrictions in front of it for untrusted audiences. Rate limiting (`RATE_LIMIT_PER_MIN`), concurrency limits and a 100 MB per-file cap are enabled by default to reduce abuse.
 - **Studio proxy restrictions (only if enabled).** When `STUDIO_ENABLED=true`, `/studio/api/v1/admin`, `user`, `team`, `invite`, `auth`, `storage`, `database`, `ownership`, `connected-accounts`, `processing-folders`, `workflow`, `integration(s)`, plus Swagger and actuator paths are blocked with `403`. With the default `false`, everything under `/studio` is simply a 404.
 - **Validation.** Every `/api/tools/:slug` request is checked against the tool's allow-list (file count, extension, magic bytes, option names/types/ranges) before anything is sent to the engine.
-- **Temporary files.** Uploads are written to the app container's temporary directory, streamed to the engine, and removed after the request. A periodic sweep removes anything left behind by a crash.
+- **Temporary files.** Uploads are written to the app container's temporary directory, streamed to the engine, and removed after the request. A periodic sweep (every 30 minutes) removes leftover upload files older than two hours. These are best-effort measures, not a forensic-erasure guarantee; see the Privacy Policy wording.
+- **Visitor stats.** Only aggregate counts are written to `DATA_DIR/stats.json` (lifetime total, daily totals capped at 400 days and the configured time zone). Online presence, IP-based rate-limit counters and per-visitor dedupe timestamps live in memory only. Optional browser analytics storage is consent-gated.
 - **No file logging.** Logs contain tool slug, timing, byte counts and error codes — no filenames, contents or passwords.
 - **Client-side signing.** Sign PDF uses PDF.js and pdf-lib in the browser. The PDF is never uploaded.
 
@@ -298,13 +317,19 @@ D:\PDF
 │     └─ errors.js
 ├─ frontend/
 │  ├─ package.json
+│  ├─ .env.example             # Frontend build-time settings (AdSense disabled by default)
+│  ├─ public/ads.txt           # Google seller record for pub-5194004014793540
 │  ├─ public/fonts/            # Caveat handwriting font (OFL)
 │  └─ src/
 │     ├─ data/tools.ts         # UI tool catalog, categories, icons, colours
-│     ├─ pages/                # Home, Tool, Organize, Sign, NotFound
-│     ├─ components/           # Header, Footer, Dropzone, FileList, previews…
+│     ├─ data/blog-meta.ts     # Blog metadata used for SEO/JSON-LD
+│     ├─ data/blog.ts          # 10 original PDF guides + FAQs
+│     ├─ data/seo.ts           # Per-route titles, descriptions, JSON-LD, support email
+│     ├─ pages/                # Home, Tool, Organize, Sign, legal/company pages, Blog
+│     ├─ components/           # Header, Footer, CookieConsent, AdSlot, ContentShell…
+│     ├─ context/              # SiteContext, ConsentContext
 │     ├─ tools/options.tsx     # per-tool option forms + client validation
-│     ├─ lib/                  # API client, PDF.js helpers, pdf-lib signing
+│     ├─ lib/                  # API client, consent storage, ads config, PDF helpers
 │     └─ styles/global.css     # complete design system + responsive layout
 ├─ scripts/
 │  ├─ tailscale-serve.ps1      # tailnet-only sharing

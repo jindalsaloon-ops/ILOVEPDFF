@@ -46,10 +46,32 @@ export async function fetchConfig(): Promise<SiteConfig> {
 
 export interface SiteStats {
   totalVisits: number;
+  visitsToday: number;
   onlineNow: number;
+  /** Calendar day (YYYY-MM-DD) used for `visitsToday`, in the site's configured time zone. */
+  day: string;
 }
 
-/** Heartbeat + optional visit count for the live statistics shown on the home page. */
+function normalizeStats(data: Partial<SiteStats> | null | undefined): SiteStats {
+  return {
+    totalVisits: Number.isFinite(data?.totalVisits) ? Number(data?.totalVisits) : 0,
+    visitsToday: Number.isFinite(data?.visitsToday) ? Number(data?.visitsToday) : 0,
+    onlineNow: Number.isFinite(data?.onlineNow) ? Number(data?.onlineNow) : 0,
+    day: typeof data?.day === 'string' ? data.day : '',
+  };
+}
+
+/** Public read-only counters. Does not create an identifier or record a visit. */
+export async function fetchStats(): Promise<SiteStats> {
+  const response = await fetch('/api/stats', { headers: { Accept: 'application/json' } });
+  if (!response.ok) throw new ApiError('Statistics are not available right now.', response.status);
+  return normalizeStats((await response.json()) as Partial<SiteStats>);
+}
+
+/**
+ * Heartbeat + optional visit count for the live statistics shown on the home page.
+ * Only call this after the visitor has opted in to analytics consent.
+ */
 export async function sendPresence(visitorId: string, visit: boolean): Promise<SiteStats> {
   const response = await fetch('/api/presence', {
     method: 'POST',
@@ -57,7 +79,7 @@ export async function sendPresence(visitorId: string, visit: boolean): Promise<S
     body: JSON.stringify({ visitorId, visit }),
   });
   if (!response.ok) throw new ApiError('Statistics are not available right now.', response.status);
-  return (await response.json()) as SiteStats;
+  return normalizeStats((await response.json()) as Partial<SiteStats>);
 }
 
 export async function fetchHealth(): Promise<HealthInfo> {
