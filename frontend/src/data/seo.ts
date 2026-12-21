@@ -116,6 +116,11 @@ function absoluteUrl(path: string): string {
   return `${SITE_URL}${path.startsWith('/') ? '' : '/'}${path}`;
 }
 
+/** Schema.org Article dates should include a timezone. */
+function isoDateTime(date: string): string {
+  return /T\d{2}:\d{2}/.test(date) ? date : `${date}T00:00:00+05:30`;
+}
+
 function graph(nodes: Array<Record<string, unknown>>): Record<string, unknown> {
   return { '@context': 'https://schema.org', '@graph': nodes };
 }
@@ -221,8 +226,8 @@ function staticSeo(key: StaticPageKey): ResolvedSeo {
         headline: post.title,
         description: post.description,
         url: absoluteUrl(`/blog/${post.slug}`),
-        datePublished: post.published,
-        dateModified: post.updated,
+        datePublished: isoDateTime(post.published),
+        dateModified: isoDateTime(post.updated),
         author: { '@id': ORGANIZATION_ID },
         publisher: { '@id': ORGANIZATION_ID },
       })),
@@ -245,7 +250,7 @@ function staticSeo(key: StaticPageKey): ResolvedSeo {
     breadcrumb: { '@id': `${url}#breadcrumb` },
     primaryImageOfPage: { '@type': 'ImageObject', url: OG_IMAGE_URL },
   };
-  if (page.updated) extra.dateModified = page.updated;
+  if (page.updated) extra.dateModified = isoDateTime(page.updated);
 
   return {
     title: page.title,
@@ -353,8 +358,8 @@ function blogPostSeo(slug: string): ResolvedSeo | null {
     description: post.description,
     url,
     mainEntityOfPage: { '@type': 'WebPage', '@id': url },
-    datePublished: post.published,
-    dateModified: post.updated,
+    datePublished: isoDateTime(post.published),
+    dateModified: isoDateTime(post.updated),
     inLanguage: 'en',
     articleSection: post.category,
     author: { '@id': ORGANIZATION_ID },
@@ -372,8 +377,8 @@ function blogPostSeo(slug: string): ResolvedSeo | null {
     image: OG_IMAGE_URL,
     imageAlt: post.title,
     article: {
-      publishedTime: post.published,
-      modifiedTime: post.updated,
+      publishedTime: isoDateTime(post.published),
+      modifiedTime: isoDateTime(post.updated),
       section: post.category,
     },
     jsonLd: graph([
