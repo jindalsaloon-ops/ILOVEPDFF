@@ -22,6 +22,7 @@ import { FileList, type SelectedFile } from '../components/FileList';
 import { PdfPageThumb } from '../components/PdfPageThumb';
 import { ResultPanel } from '../components/ResultPanel';
 import { StepHeading, ToolAside, ToolHeader } from '../components/ToolChrome';
+import { ToolSeoContent } from '../components/ToolSeoContent';
 import { Callout, ProcessingState } from '../components/ui';
 import { cx } from '../lib/format';
 
@@ -214,6 +215,7 @@ export function OrganizePage() {
           <div className="result-layout">
             <ResultPanel result={result} tool={tool} onReset={resetAll} />
           </div>
+          <ToolSeoContent tool={tool} />
         </div>
       </div>
     );
@@ -442,6 +444,8 @@ export function OrganizePage() {
             )}
           </ToolAside>
         </div>
+
+        <ToolSeoContent tool={tool} />
       </div>
     </div>
   );

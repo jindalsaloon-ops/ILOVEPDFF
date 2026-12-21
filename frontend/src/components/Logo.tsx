@@ -18,9 +18,10 @@ export function Logo({ onDark = false, className, onClick }: LogoProps) {
       <img
         className="logo-img"
         src="/brand/logo.png"
-        alt="ILOVEPDFF"
-        width={520}
-        height={331}
+        alt="ILOVEPDFF — free online PDF tools"
+        width={360}
+        height={229}
+        decoding="async"
         draggable={false}
       />
     </Link>

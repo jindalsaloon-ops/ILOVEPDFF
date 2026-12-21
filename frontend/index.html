@@ -35,7 +35,9 @@
       content="Merge, compress, convert, sign and protect PDFs privately. 25 free everyday PDF tools, no signup required."
     />
     <meta name="twitter:image" content="https://ilovepdff.pages.dev/og-image.png" />
+    <meta name="twitter:image:alt" content="ILOVEPDFF — every PDF tool you need, in one place" />
 
+    <link rel="preload" as="image" href="/brand/logo.png" type="image/png" />
     <link rel="icon" type="image/x-icon" href="/favicon.ico" />
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
     <link rel="icon" type="image/png" sizes="64x64" href="/favicon-64.png" />
@@ -44,13 +46,54 @@
     <script id="site-jsonld" type="application/ld+json">
       {
         "@context": "https://schema.org",
-        "@type": "WebApplication",
-        "name": "ILOVEPDFF",
-        "url": "https://ilovepdff.pages.dev/",
-        "applicationCategory": "UtilitiesApplication",
-        "operatingSystem": "Any",
-        "description": "Free online PDF toolkit to merge, split, compress, convert, sign, watermark and protect PDF files.",
-        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+        "@graph": [
+          {
+            "@type": "Organization",
+            "@id": "https://ilovepdff.pages.dev/#organization",
+            "name": "ILOVEPDFF",
+            "url": "https://ilovepdff.pages.dev/",
+            "description": "Independent free online PDF toolkit for merging, splitting, compressing, converting, signing and protecting PDF files.",
+            "logo": {
+              "@type": "ImageObject",
+              "@id": "https://ilovepdff.pages.dev/#logo",
+              "url": "https://ilovepdff.pages.dev/brand/logo.png",
+              "contentUrl": "https://ilovepdff.pages.dev/brand/logo.png",
+              "width": 360,
+              "height": 229,
+              "caption": "ILOVEPDFF"
+            },
+            "email": "sanjaynayak931@gmail.com",
+            "contactPoint": {
+              "@type": "ContactPoint",
+              "contactType": "customer support",
+              "email": "sanjaynayak931@gmail.com",
+              "availableLanguage": ["English", "Hindi"]
+            }
+          },
+          {
+            "@type": "WebSite",
+            "@id": "https://ilovepdff.pages.dev/#website",
+            "name": "ILOVEPDFF",
+            "url": "https://ilovepdff.pages.dev/",
+            "description": "ILOVEPDFF — every PDF tool you need in one place. Merge, split, compress, convert, sign and protect PDFs privately.",
+            "inLanguage": "en",
+            "publisher": { "@id": "https://ilovepdff.pages.dev/#organization" }
+          },
+          {
+            "@type": "WebApplication",
+            "@id": "https://ilovepdff.pages.dev/#webapp",
+            "name": "ILOVEPDFF",
+            "url": "https://ilovepdff.pages.dev/",
+            "applicationCategory": "UtilitiesApplication",
+            "operatingSystem": "Any",
+            "browserRequirements": "Requires a modern browser with JavaScript enabled.",
+            "description": "Free online PDF toolkit to merge, split, compress, convert, sign, watermark and protect PDF files.",
+            "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+            "inLanguage": "en",
+            "isPartOf": { "@id": "https://ilovepdff.pages.dev/#website" },
+            "publisher": { "@id": "https://ilovepdff.pages.dev/#organization" }
+          }
+        ]
       }
     </script>
   </head>

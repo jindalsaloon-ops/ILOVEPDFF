@@ -84,7 +84,10 @@ export function ToolAside({ tool, actionLabel, onSubmit, disabled, processing, e
           )}
         </button>
         <p className="action-privacy">
-          <ShieldCheck size={15} aria-hidden="true" /> Files are processed on this server and removed right after.
+          <ShieldCheck size={15} aria-hidden="true" />{' '}
+          {tool.inBrowser
+            ? 'Your file stays in this browser — nothing is uploaded.'
+            : 'Uploads are processed temporarily and removed from our app’s temporary storage after processing.'}
         </p>
       </div>
 
@@ -96,8 +99,12 @@ export function ToolAside({ tool, actionLabel, onSubmit, disabled, processing, e
               <Lock size={16} aria-hidden="true" />
             </span>
             <div>
-              <strong>Your own PDF engine</strong>
-              <span>Files never go to a third-party service.</span>
+              <strong>{tool.inBrowser ? 'Runs in your browser' : 'Our own PDF engine'}</strong>
+              <span>
+                {tool.inBrowser
+                  ? 'PDF and signature never leave your device.'
+                  : 'Processed by our own engine, not a third-party conversion service.'}
+              </span>
             </div>
           </li>
           <li>
@@ -114,11 +121,18 @@ export function ToolAside({ tool, actionLabel, onSubmit, disabled, processing, e
               <CloudOff size={16} aria-hidden="true" />
             </span>
             <div>
-              <strong>Nothing kept</strong>
-              <span>Downloads live only in your browser tab.</span>
+              <strong>{tool.inBrowser ? 'Nothing uploaded' : 'No file library'}</strong>
+              <span>
+                {tool.inBrowser
+                  ? 'Your original PDF is never sent to a server.'
+                  : 'Temporary uploads; downloads stay in your browser tab.'}
+              </span>
             </div>
           </li>
         </ul>
+        <Link to="/privacy-policy" className="trust-link">
+          How we handle files <ArrowRight size={14} aria-hidden="true" />
+        </Link>
       </div>
     </aside>
   );

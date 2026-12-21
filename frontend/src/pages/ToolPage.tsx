@@ -10,6 +10,7 @@ import { Dropzone } from '../components/Dropzone';
 import { FileList, type SelectedFile } from '../components/FileList';
 import { ResultPanel } from '../components/ResultPanel';
 import { StepHeading, ToolAside, ToolHeader } from '../components/ToolChrome';
+import { ToolSeoContent } from '../components/ToolSeoContent';
 import { Callout, ProcessingState } from '../components/ui';
 import { ToolOptions, buildFields, defaultOptionsFor, PROCESSING_HINTS, validateTool, type OptionsState } from '../tools/options';
 import { NotFoundPage } from './NotFoundPage';
@@ -260,6 +261,7 @@ function GenericToolPage({ tool }: { tool: ToolMeta }) {
           <div className="result-layout">
             <ResultPanel result={result} tool={tool} onReset={resetAll} />
           </div>
+          <ToolSeoContent tool={tool} />
         </div>
       </div>
     );
@@ -399,6 +401,8 @@ function GenericToolPage({ tool }: { tool: ToolMeta }) {
             )}
           </ToolAside>
         </div>
+
+        <ToolSeoContent tool={tool} />
       </div>
     </div>
   );

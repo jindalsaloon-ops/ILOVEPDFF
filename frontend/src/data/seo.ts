@@ -9,6 +9,11 @@ export const DEFAULT_TITLE = 'ILOVEPDFF — Every PDF tool you need, in one plac
 export const DEFAULT_DESCRIPTION =
   'ILOVEPDFF — every PDF tool you need in one place. Merge, split, compress, convert, sign and protect PDFs privately.';
 
+const ORGANIZATION_ID = `${SITE_URL}/#organization`;
+const WEBSITE_ID = `${SITE_URL}/#website`;
+const LOGO_URL = `${SITE_URL}/brand/logo.png`;
+const OG_IMAGE_URL = `${SITE_URL}/og-image.png`;
+
 export type StaticPageKey =
   | 'about'
   | 'contact'
@@ -46,9 +51,9 @@ export const STATIC_PAGES: Record<StaticPageKey, StaticPageInfo> = {
     path: '/privacy-policy',
     title: 'Privacy Policy — Files, Data & Cookies | ILOVEPDFF',
     description:
-      'How ILOVEPDFF handles uploaded PDFs, temporary storage, visitor statistics, cookies and optional advertising. Read our full Privacy Policy.',
+      'How ILOVEPDFF handles uploaded PDFs, temporary storage, cookieless visitor statistics, cookies and optional advertising. Read our full Privacy Policy.',
     h1: 'Privacy Policy',
-    updated: '21 December 2026',
+    updated: '2026-12-21',
   },
   'terms-and-conditions': {
     path: '/terms-and-conditions',
@@ -56,7 +61,7 @@ export const STATIC_PAGES: Record<StaticPageKey, StaticPageInfo> = {
     description:
       'Read the terms that apply when you use ILOVEPDFF’s free online PDF tools, including acceptable use, file limits, disclaimers and liability.',
     h1: 'Terms & Conditions',
-    updated: '21 December 2026',
+    updated: '2026-12-21',
   },
   disclaimer: {
     path: '/disclaimer',
@@ -64,15 +69,15 @@ export const STATIC_PAGES: Record<StaticPageKey, StaticPageInfo> = {
     description:
       'Important information about PDF processing accuracy, user responsibility, external links and ILOVEPDFF’s lack of affiliation with third-party brands.',
     h1: 'Disclaimer',
-    updated: '21 December 2026',
+    updated: '2026-12-21',
   },
   'cookie-policy': {
     path: '/cookie-policy',
     title: 'Cookie Policy & Consent Settings | ILOVEPDFF',
     description:
-      'What cookies and local storage ILOVEPDFF uses, how consent works, and how to accept, reject or change analytics and advertising preferences.',
+      'What cookies and local storage ILOVEPDFF uses, how cookieless visitor counts work, and how to accept, reject or change optional analytics and advertising preferences.',
     h1: 'Cookie Policy',
-    updated: '21 December 2026',
+    updated: '2026-12-21',
   },
   blog: {
     path: '/blog',
@@ -95,6 +100,8 @@ export interface ResolvedSeo {
   canonical: string | null;
   robots: string;
   ogType: 'website' | 'article';
+  image: string;
+  imageAlt: string;
   jsonLd: Record<string, unknown> | null;
   article?: {
     publishedTime: string;
@@ -113,20 +120,54 @@ function graph(nodes: Array<Record<string, unknown>>): Record<string, unknown> {
   return { '@context': 'https://schema.org', '@graph': nodes };
 }
 
+/**
+ * Organization identity used across the site. Only verifiable information is
+ * included: no postal address, phone number, ratings or reviews.
+ */
+function organizationNode(): Record<string, unknown> {
+  return {
+    '@type': 'Organization',
+    '@id': ORGANIZATION_ID,
+    name: SITE_NAME,
+    url: `${SITE_URL}/`,
+    description:
+      'Independent free online PDF toolkit for merging, splitting, compressing, converting, signing and protecting PDF files.',
+    logo: {
+      '@type': 'ImageObject',
+      '@id': `${SITE_URL}/#logo`,
+      url: LOGO_URL,
+      contentUrl: LOGO_URL,
+      width: 360,
+      height: 229,
+      caption: SITE_NAME,
+    },
+    email: SUPPORT_EMAIL,
+    contactPoint: {
+      '@type': 'ContactPoint',
+      contactType: 'customer support',
+      email: SUPPORT_EMAIL,
+      availableLanguage: ['English', 'Hindi'],
+    },
+  };
+}
+
 function websiteNode(): Record<string, unknown> {
   return {
     '@type': 'WebSite',
-    '@id': `${SITE_URL}/#website`,
+    '@id': WEBSITE_ID,
     name: SITE_NAME,
     url: `${SITE_URL}/`,
     description: DEFAULT_DESCRIPTION,
     inLanguage: 'en',
+    publisher: { '@id': ORGANIZATION_ID },
   };
 }
 
 function breadcrumbNode(items: Array<{ name: string; path: string }>): Record<string, unknown> {
+  const lastPath = items[items.length - 1]?.path || '/';
   return {
     '@type': 'BreadcrumbList',
+    '@id': `${absoluteUrl(lastPath)}#breadcrumb`,
     itemListElement: items.map((item, index) => ({
       '@type': 'ListItem',
       position: index + 1,
@@ -150,7 +191,8 @@ function webPageNode(
     description,
     url: absoluteUrl(path),
     inLanguage: 'en',
-    isPartOf: { '@id': `${SITE_URL}/#website` },
+    isPartOf: { '@id': WEBSITE_ID },
+    publisher: { '@id': ORGANIZATION_ID },
     ...extra,
   };
 }
@@ -172,7 +214,8 @@ function staticSeo(key: StaticPageKey): ResolvedSeo {
       description: page.description,
       url,
       inLanguage: 'en',
-      isPartOf: { '@id': `${SITE_URL}/#website` },
+      isPartOf: { '@id': WEBSITE_ID },
+      publisher: { '@id': ORGANIZATION_ID },
       blogPost: BLOG_POSTS.map((post) => ({
         '@type': 'BlogPosting',
         headline: post.title,
@@ -180,6 +223,8 @@ function staticSeo(key: StaticPageKey): ResolvedSeo {
         url: absoluteUrl(`/blog/${post.slug}`),
         datePublished: post.published,
         dateModified: post.updated,
+        author: { '@id': ORGANIZATION_ID },
+        publisher: { '@id': ORGANIZATION_ID },
       })),
     };
     return {
@@ -189,12 +234,19 @@ function staticSeo(key: StaticPageKey): ResolvedSeo {
       canonical: url,
       robots: 'index, follow, max-image-preview:large',
       ogType: 'website',
-      jsonLd: graph([blogNode, crumbs]),
+      image: OG_IMAGE_URL,
+      imageAlt: `${SITE_NAME} — ${page.h1}`,
+      jsonLd: graph([organizationNode(), websiteNode(), blogNode, crumbs]),
     };
   }
 
-  const pageType =
-    key === 'about' ? 'AboutPage' : key === 'contact' ? 'ContactPage' : 'WebPage';
+  const pageType = key === 'about' ? 'AboutPage' : key === 'contact' ? 'ContactPage' : 'WebPage';
+  const extra: Record<string, unknown> = {
+    breadcrumb: { '@id': `${url}#breadcrumb` },
+    primaryImageOfPage: { '@type': 'ImageObject', url: OG_IMAGE_URL },
+  };
+  if (page.updated) extra.dateModified = page.updated;
+
   return {
     title: page.title,
     description: page.description,
@@ -202,7 +254,9 @@ function staticSeo(key: StaticPageKey): ResolvedSeo {
     canonical: url,
     robots: 'index, follow',
     ogType: 'website',
-    jsonLd: graph([webPageNode(pageType, page.h1, page.description, path), crumbs]),
+    image: OG_IMAGE_URL,
+    imageAlt: `${SITE_NAME} — ${page.h1}`,
+    jsonLd: graph([organizationNode(), websiteNode(), webPageNode(pageType, page.h1, page.description, path, extra), crumbs]),
   };
 }
 
@@ -220,7 +274,9 @@ function homeSeo(): ResolvedSeo {
       'Free online PDF toolkit to merge, split, compress, convert, sign, watermark and protect PDF files.',
     offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
     featureList: TOOLS.map((tool) => tool.name),
-    isPartOf: { '@id': `${SITE_URL}/#website` },
+    inLanguage: 'en',
+    isPartOf: { '@id': WEBSITE_ID },
+    publisher: { '@id': ORGANIZATION_ID },
   };
   return {
     title: DEFAULT_TITLE,
@@ -229,7 +285,9 @@ function homeSeo(): ResolvedSeo {
     canonical: url,
     robots: 'index, follow',
     ogType: 'website',
-    jsonLd: graph([websiteNode(), appNode]),
+    image: OG_IMAGE_URL,
+    imageAlt: 'ILOVEPDFF — free online PDF tools',
+    jsonLd: graph([organizationNode(), websiteNode(), appNode]),
   };
 }
 
@@ -237,26 +295,43 @@ function toolSeo(slug: string): ResolvedSeo | null {
   const tool = TOOL_BY_SLUG[slug];
   if (!tool) return null;
   const path = `/tool/${tool.slug}`;
-  const title = `${tool.name} — Free Online Tool | ILOVEPDFF`;
-  const description = `${tool.description} Free online tool, no signup required.`;
+  const url = absoluteUrl(path);
+  const title = tool.seoTitle || `${tool.name} — Free Online Tool | ILOVEPDFF`;
+  const description = tool.seoDescription || `${tool.description} Free online tool, no signup required.`;
+  const appId = `${url}#app`;
+
+  const appNode = {
+    '@type': 'WebApplication',
+    '@id': appId,
+    name: tool.name,
+    description: tool.description,
+    url,
+    applicationCategory: 'UtilitiesApplication',
+    operatingSystem: 'Any',
+    browserRequirements: 'Requires a modern browser with JavaScript enabled.',
+    offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+    isPartOf: { '@id': WEBSITE_ID },
+    publisher: { '@id': ORGANIZATION_ID },
+  };
+
   return {
     title,
     description,
     path,
-    canonical: absoluteUrl(path),
+    canonical: url,
     robots: 'index, follow',
     ogType: 'website',
+    image: OG_IMAGE_URL,
+    imageAlt: `${tool.name} — free online PDF tool from ${SITE_NAME}`,
     jsonLd: graph([
+      organizationNode(),
+      websiteNode(),
       webPageNode('WebPage', `${tool.name} — Free Online Tool`, description, path, {
-        mainEntity: {
-          '@type': 'WebApplication',
-          name: tool.name,
-          applicationCategory: 'UtilitiesApplication',
-          operatingSystem: 'Any',
-          url: absoluteUrl(path),
-          offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
-        },
+        mainEntity: { '@id': appId },
+        breadcrumb: { '@id': `${url}#breadcrumb` },
+        primaryImageOfPage: { '@type': 'ImageObject', url: OG_IMAGE_URL },
       }),
+      appNode,
       breadcrumbNode([
         { name: 'Home', path: '/' },
         { name: 'All tools', path: '/#tools' },
@@ -282,15 +357,10 @@ function blogPostSeo(slug: string): ResolvedSeo | null {
     dateModified: post.updated,
     inLanguage: 'en',
     articleSection: post.category,
-    author: { '@type': 'Organization', name: SITE_NAME, url: `${SITE_URL}/` },
-    publisher: {
-      '@type': 'Organization',
-      name: SITE_NAME,
-      url: `${SITE_URL}/`,
-      logo: { '@type': 'ImageObject', url: absoluteUrl('/brand/logo.png') },
-    },
-    image: absoluteUrl('/og-image.png'),
-    isPartOf: { '@id': `${SITE_URL}/#website` },
+    author: { '@id': ORGANIZATION_ID },
+    publisher: { '@id': ORGANIZATION_ID },
+    image: OG_IMAGE_URL,
+    isPartOf: { '@id': WEBSITE_ID },
   };
   return {
     title: post.seoTitle,
@@ -299,12 +369,16 @@ function blogPostSeo(slug: string): ResolvedSeo | null {
     canonical: url,
     robots: 'index, follow, max-image-preview:large',
     ogType: 'article',
+    image: OG_IMAGE_URL,
+    imageAlt: post.title,
     article: {
       publishedTime: post.published,
       modifiedTime: post.updated,
       section: post.category,
     },
     jsonLd: graph([
+      organizationNode(),
+      websiteNode(),
       articleNode,
       breadcrumbNode([
         { name: 'Home', path: '/' },
@@ -323,13 +397,15 @@ function notFoundSeo(): ResolvedSeo {
     canonical: null,
     robots: 'noindex, follow',
     ogType: 'website',
+    image: OG_IMAGE_URL,
+    imageAlt: 'ILOVEPDFF — free online PDF tools',
     jsonLd: null,
   };
 }
 
 const NOT_FOUND_SEO = notFoundSeo();
 
-/** Resolve unique title, description, canonical, social type and JSON-LD for a pathname. */
+/** Resolve unique title, description, canonical, social metadata and JSON-LD for a pathname. */
 export function getSeoForPath(pathname: string): ResolvedSeo {
   const cleaned = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname || '/';
 

@@ -220,7 +220,7 @@ export function SignPreview({
               <img
                 className="sign-overlay-image"
                 src={drawnDataUrl}
-                alt=""
+                alt="Drawn signature preview"
                 draggable={false}
                 style={{ width: Math.max(40, size * scale) }}
               />

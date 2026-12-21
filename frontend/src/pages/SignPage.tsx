@@ -33,6 +33,7 @@ import { FileList, type SelectedFile } from '../components/FileList';
 import { ResultPanel } from '../components/ResultPanel';
 import { SignPreview, type PlacementCss } from '../components/SignPreview';
 import { StepHeading, ToolAside, ToolHeader } from '../components/ToolChrome';
+import { ToolSeoContent } from '../components/ToolSeoContent';
 import { Callout, Field, RangeField, Segmented, Toggle } from '../components/ui';
 import { cx } from '../lib/format';
 import type { ProcessResult } from '../lib/api';
@@ -456,6 +457,7 @@ export function SignPage() {
           <div className="result-layout">
             <ResultPanel result={result} tool={tool} onReset={resetAll} />
           </div>
+          <ToolSeoContent tool={tool} />
         </div>
       </div>
     );
@@ -760,6 +762,8 @@ export function SignPage() {
             )}
           </ToolAside>
         </div>
+
+        <ToolSeoContent tool={tool} />
       </div>
     </div>
   );

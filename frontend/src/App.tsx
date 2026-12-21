@@ -5,7 +5,7 @@ import { SiteProvider } from './context/SiteContext';
 import { Layout } from './components/Layout';
 import { HomePage } from './pages/HomePage';
 import { NotFoundPage } from './pages/NotFoundPage';
-import { SITE_URL, getSeoForPath } from './data/seo';
+import { getSeoForPath } from './data/seo';
 
 function setMeta(selector: string, attribute: string, value: string) {
   const element = document.head.querySelector(selector);
@@ -31,8 +31,7 @@ function SeoManager() {
   const { pathname } = useLocation();
   useEffect(() => {
     const seo = getSeoForPath(pathname);
-    const url = seo.canonical || `${SITE_URL}${pathname}`;
-    const image = `${SITE_URL}/og-image.png`;
+    const image = seo.image;
 
     document.title = seo.title;
     setMeta('meta[name="description"]', 'content', seo.description);
@@ -41,9 +40,11 @@ function SeoManager() {
     setMeta('meta[property="og:description"]', 'content', seo.description);
     setMeta('meta[property="og:type"]', 'content', seo.ogType);
     setMeta('meta[property="og:image"]', 'content', image);
+    setMeta('meta[property="og:image:alt"]', 'content', seo.imageAlt);
     setMeta('meta[name="twitter:title"]', 'content', seo.title);
     setMeta('meta[name="twitter:description"]', 'content', seo.description);
     setMeta('meta[name="twitter:image"]', 'content', image);
+    setMeta('meta[name="twitter:image:alt"]', 'content', seo.imageAlt);
 
     const canonical = document.head.querySelector<HTMLLinkElement>('link[rel="canonical"]');
     if (seo.canonical) {
