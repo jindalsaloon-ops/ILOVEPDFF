@@ -1,0 +1,86 @@
+﻿name: ilovepdff
+
+services:
+  # Stirling PDF engine â€” private to the Docker network, never published directly.
+  stirling:
+    image: stirlingtools/stirling-pdf:3.6.2
+    container_name: ilovepdff-engine
+    restart: unless-stopped
+    environment:
+      SECURITY_ENABLELOGIN: "false"
+      DISABLE_ADDITIONAL_FEATURES: "true"
+      SYSTEM_ROOTURIPATH: /studio
+      SYSTEM_MAXFILESIZE: "${MAX_FILE_SIZE_MB:-100}"
+      SYSTEM_DEFAULTLOCALE: en-US
+      SYSTEM_GOOGLEVISIBILITY: "false"
+      SHOW_SURVEY: "false"
+      METRICS_ENABLED: "false"
+      SYSTEM_SHOWSETTINGSWHENNOLOGIN: "false"
+    volumes:
+      - ./data/stirling/tessdata:/usr/share/tessdata:rw
+      - ./data/stirling/configs:/configs:rw
+      - ./data/stirling/logs:/logs:rw
+    expose:
+      - "8080"
+    networks:
+      - backend
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8080/studio/api/v1/info/status | grep -q UP"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 45s
+
+  # ilovepdff â€” React UI and validated API. The Studio proxy is off unless STUDIO_ENABLED=true.
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: ilovepdff-app:local
+    container_name: ilovepdff-app
+    restart: unless-stopped
+    depends_on:
+      stirling:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      SITE_NAME: ILOVEPDFF
+      DATA_DIR: /app/data
+      STIRLING_URL: http://stirling:8080/studio
+      STIRLING_ORIGIN: http://stirling:8080
+      STIRLING_API_KEY: "${STIRLING_API_KEY:-}"
+      MAX_FILE_SIZE_MB: "${MAX_FILE_SIZE_MB:-100}"
+      MAX_CONCURRENT_JOBS: "${MAX_CONCURRENT_JOBS:-3}"
+      MAX_QUEUE: "${MAX_QUEUE:-25}"
+      RATE_LIMIT_PER_MIN: "${RATE_LIMIT_PER_MIN:-60}"
+      TRUST_PROXY: "${TRUST_PROXY:-true}"
+      STUDIO_ENABLED: "${STUDIO_ENABLED:-false}"
+    ports:
+      # Bound to localhost by default: use Tailscale (or set APP_BIND=0.0.0.0 for LAN).
+      - "${APP_BIND:-127.0.0.1}:${APP_PORT:-3000}:3000"
+    volumes:
+      # Persistent visitor counters (total visits). Heartbeats/online users live in memory.
+      - stats-data:/app/data
+    networks:
+      - backend
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3000/api/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
+        ]
+      interval: 30s
+      timeout: 6s
+      retries: 3
+      start_period: 15s
+
+networks:
+  backend:
+    driver: bridge
+
+volumes:
+  stats-data:
+    name: ilovepdff-stats

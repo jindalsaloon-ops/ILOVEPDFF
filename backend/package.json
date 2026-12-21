@@ -1,0 +1,20 @@
+﻿{
+  "name": "ilovepdff-backend",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Backend for ILOVEPDFF — a private, self-hosted PDF toolkit powered by Stirling PDF.",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "dependencies": {
+    "express": "^4.22.3",
+    "jszip": "^3.10.2",
+    "multer": "^2.5.0"
+  }
+}
