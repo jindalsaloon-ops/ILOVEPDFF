@@ -107,8 +107,9 @@ function CookieSettingsDialog() {
             <span className="cookie-choice-copy">
               <strong>Analytics</strong>
               <span>
-                Counts visits and shows live visitor totals (online now, visits today and total visits). It uses a
-                random ID in this browser&apos;s local storage and our own counters — no third-party analytics script.
+                Allows optional analytics storage or third-party analytics scripts if they are added in future. Live
+                visitor totals are cookieless and do not depend on this setting. No third-party analytics service is
+                active today.
               </span>
             </span>
             <span className="switch" aria-hidden="true">
@@ -182,9 +183,9 @@ export function CookieConsent() {
             <div className="cookie-banner-copy">
               <strong>Your privacy, your choice</strong>
               <p>
-                We use essential storage to remember this choice. With your permission, we also use first-party
-                analytics storage to count visits. Advertising stays off unless you allow it — no ad scripts load
-                without your consent. Read our{' '}
+                We use essential storage to remember this choice. Live visitor totals are cookieless and run without
+                optional storage. Analytics and advertising scripts load only if you allow them and they are enabled.
+                Read our{' '}
                 <Link to="/cookie-policy" onClick={closeSettings}>
                   Cookie Policy
                 </Link>

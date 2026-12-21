@@ -1,16 +1,18 @@
 /**
  * Cookie / storage consent helpers.
  *
- * ILOVEPDFF does not set its own HTTP cookies. Two localStorage keys are used:
- * - `ILOVEPDFF_consent_v1`  (strictly necessary: remembers this choice)
- * - `ILOVEPDFF_visitor_id`  (analytics only: created after analytics opt-in)
+ * ILOVEPDFF does not set its own HTTP cookies and does not create an analytics
+ * identifier in your browser. The only browser storage we write is:
+ * - `ILOVEPDFF_consent_v1` (strictly necessary: remembers this choice)
  *
- * No optional analytics or advertising storage may be written before the
- * matching consent has been saved.
+ * Live visitor totals are cookieless aggregate counts handled by our backend.
+ * Optional analytics and advertising scripts stay blocked until their consent
+ * category is enabled (and will only load if such services are configured).
  */
 
 export const CONSENT_STORAGE_KEY = 'ILOVEPDFF_consent_v1';
-export const VISITOR_STORAGE_KEY = 'ILOVEPDFF_visitor_id';
+/** Older builds stored a random analytics id here; it is removed on load. */
+export const LEGACY_VISITOR_STORAGE_KEY = 'ILOVEPDFF_visitor_id';
 export const CONSENT_VERSION = 1;
 
 export interface ConsentPreferences {
@@ -66,33 +68,14 @@ export function writeConsent(draft: ConsentDraft): ConsentPreferences {
   } catch {
     /* private mode or storage disabled: keep the in-memory choice */
   }
-  if (!preferences.analytics) clearVisitorId();
   return preferences;
 }
 
-/** Remove the analytics identifier when consent is declined or withdrawn. */
-export function clearVisitorId(): void {
+/** Remove the legacy analytics identifier left by older builds. */
+export function clearLegacyVisitorId(): void {
   try {
-    window.localStorage.removeItem(VISITOR_STORAGE_KEY);
+    window.localStorage.removeItem(LEGACY_VISITOR_STORAGE_KEY);
   } catch {
     /* ignore */
-  }
-}
-
-/**
- * Random, non-identifying browser id for the optional first-party visitor
- * counter. Only call this after analytics consent has been granted.
- */
-export function getVisitorId(): string {
-  try {
-    const existing = window.localStorage.getItem(VISITOR_STORAGE_KEY) || '';
-    if (/^[A-Za-z0-9_-]{8,64}$/.test(existing)) return existing;
-    const fresh = (crypto.randomUUID?.() || `${Date.now().toString(36)}${Math.random().toString(36).slice(2)}`)
-      .replace(/[^A-Za-z0-9_-]/g, '')
-      .slice(0, 48);
-    window.localStorage.setItem(VISITOR_STORAGE_KEY, fresh);
-    return fresh;
-  } catch {
-    return `anon_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`.slice(0, 48);
   }
 }

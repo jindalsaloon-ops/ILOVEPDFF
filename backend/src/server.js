@@ -50,6 +50,11 @@ const tmpDir = path.join(os.tmpdir(), 'ilovepdff-uploads');
 fs.mkdirSync(tmpDir, { recursive: true });
 const statsStore = createStatsStore({ dataDir: config.dataDir, timeZone: config.statsTimeZone });
 
+// Random per-process secret used only to derive short-lived, in-memory keys
+// for cookieless visitor counting. Raw IP addresses and user agents are never
+// passed to the stats store or written to stats.json.
+const presenceSalt = crypto.randomBytes(32);
+
 function logEvent(event, data = {}) {
   console.log(JSON.stringify({ ts: new Date().toISOString(), event, ...data }));
 }
@@ -266,6 +271,12 @@ app.get('/api/config', (req, res) => {
 
 const VISITOR_ID = /^[A-Za-z0-9_-]{8,64}$/;
 
+function anonymousPresenceKey(req) {
+  const ip = req.ip || req.socket.remoteAddress || 'unknown';
+  const userAgent = String(req.get('user-agent') || '').slice(0, 512);
+  return `anon_${crypto.createHmac('sha256', presenceSalt).update(ip).update('\n').update(userAgent).digest('base64url')}`;
+}
+
 // Public, read-only aggregate counters. This endpoint never sets a cookie or
 // records a visitor, so totals can be displayed even when analytics consent
 // has not been granted.
@@ -273,16 +284,18 @@ app.get('/api/stats', (req, res) => {
   res.json(statsStore.snapshot());
 });
 
-// Live, cookie-free counters shown on the home page: online now, visits today
-// and total visits. A visit is counted at most once per visitor id per 30
-// minutes; heartbeats keep a browser "online" for 50 seconds. The frontend
-// only calls this endpoint after the visitor opts in to analytics.
+// Live, cookieless aggregate counters shown on the home page: online now,
+// visits today and total visits. No cookie or browser-stored identifier is
+// required: the server derives a short-lived in-memory key from the request
+// and keeps only aggregate numbers on disk. A visit is counted at most once
+// per key every 30 minutes; heartbeats keep a browser "online" for 50 seconds.
 app.post('/api/presence', express.json({ limit: '1kb' }), rateLimit, (req, res, next) => {
-  const visitorId = req.body?.visitorId;
-  if (typeof visitorId !== 'string' || !VISITOR_ID.test(visitorId)) {
+  const supplied = req.body?.visitorId;
+  if (supplied !== undefined && (typeof supplied !== 'string' || !VISITOR_ID.test(supplied))) {
     return next(httpError(400, 'Invalid visitor id.', 'INVALID_VISITOR'));
   }
-  const result = statsStore.presence(visitorId, { visit: req.body?.visit === true });
+  const key = supplied || anonymousPresenceKey(req);
+  const result = statsStore.presence(key, { visit: req.body?.visit === true });
   return res.json(result);
 });
 

@@ -11,9 +11,10 @@ import path from 'node:path';
  *   `onlineWindowMs` (kept in memory only).
  * - No cookies, IP addresses or user agents are stored in the stats file.
  *
- * A "visit" is counted at most once per visitor id every `visitDedupeMs`, so
- * refreshing the page does not inflate the counters. The browser only sends
- * the optional visitor id after the visitor has opted in to analytics.
+ * A "visit" is counted at most once per key every `visitDedupeMs`, so
+ * refreshing the page does not inflate the counters. Keys live in memory only:
+ * the server uses a random per-process HMAC of connection metadata for
+ * cookieless visitors (or a random browser id from older clients).
  */
 
 const MAX_DAILY_DAYS = 400;

@@ -99,11 +99,11 @@ export function PrivacyPolicyPage() {
           passwords.
         </p>
 
-        <h3>Optional visitor statistics</h3>
+        <h3>Visitor statistics</h3>
         <p>
-          If you opt in to Analytics in our cookie banner or Cookie Settings, your browser stores a random identifier in
-          local storage and sends occasional heartbeats so we can count visits and show live totals. This is explained in
-          section 6 below and in our <Link to="/cookie-policy">Cookie Policy</Link>.
+          The home page uses first-party, cookieless aggregate counting to show online now, visits today and total
+          visits. No cookie or browser-stored visitor identifier is created for this. The technical details and
+          retention limits are explained in section 6 below and in our <Link to="/cookie-policy">Cookie Policy</Link>.
         </p>
 
         <h3>Messages you send us</h3>
@@ -157,14 +157,15 @@ export function PrivacyPolicyPage() {
       <section id="cookies" className="prose-section">
         <h2>5. Cookies and similar technologies</h2>
         <p>
-          Our application code does not set HTTP cookies. We use browser local storage for two purposes: remembering your
-          consent choice (strictly necessary) and, only if you opt in, a random visitor identifier for our first-party
-          visitor counter (analytics). Cloudflare may use strictly necessary security or load-balancing technologies when
-          delivering the site.
+          Our application code does not set HTTP cookies. We use browser local storage only to remember your consent
+          choice (strictly necessary). Live visitor totals are cookieless and do not use cookies or browser-stored
+          identifiers. Cloudflare may use strictly necessary security or load-balancing technologies when delivering the
+          site.
         </p>
         <p>
-          Optional analytics and advertising storage are not activated before you give the matching consent. For the full
-          breakdown, retention periods and withdrawal instructions, see our <Link to="/cookie-policy">Cookie Policy</Link>.
+          Optional analytics and advertising scripts are not activated before you give the matching consent, and no
+          third-party analytics or advertising script is loaded today. For the full breakdown, retention periods and
+          withdrawal instructions, see our <Link to="/cookie-policy">Cookie Policy</Link>.
         </p>
       </section>
 
@@ -172,36 +173,38 @@ export function PrivacyPolicyPage() {
         <h2>6. Visitor statistics and analytics</h2>
         <p>
           <strong>We do not currently use Google Analytics or any third-party analytics service.</strong> The home page
-          shows a small, first-party visitor counter:
+          shows first-party, cookieless aggregate counters for online now, visits today and total visits:
         </p>
         <ul className="prose-list">
           <li>
-            <strong>Only with your consent:</strong> if you allow Analytics, your browser creates a random identifier in
-            local storage and sends a heartbeat to our backend about every 20 seconds while the page is visible.
+            <strong>How counting works:</strong> while the home page is visible, your browser sends a small heartbeat to
+            our backend about every 20 seconds. To avoid counting every refresh as a new visit, the server derives a
+            temporary in-memory key using a one-way keyed hash (HMAC-SHA256) of your IP address and browser user-agent,
+            combined with a random secret generated when the server starts.
           </li>
           <li>
-            <strong>How counts work:</strong> a visit is counted at most once per browser identifier every 30 minutes.
-            “Online now” counts heartbeats from the last 50 seconds and is kept in memory only.
+            <strong>What is kept:</strong> the temporary key exists only in server memory — for about 50 seconds for
+            “online now” and at most 30 minutes for visit de-duplication. We do not write IP addresses, user agents or the
+            temporary key to the statistics file; only aggregate lifetime and daily counts are saved.
           </li>
           <li>
-            <strong>What is stored:</strong> lifetime and daily visit totals are saved as aggregate numbers in our
-            statistics file. The statistics file does not store IP addresses, user agents or the random identifier itself.
+            <strong>No cookies or browser identifier:</strong> this counting does not set a cookie, read or write local
+            storage, or create a persistent visitor ID. It runs for all home-page visitors so live totals are visible
+            and accurate without requiring an optional consent click.
           </li>
           <li>
-            <strong>If you decline:</strong> no visitor identifier is created and no heartbeat is sent. You can still see
-            the public aggregate totals because the home page reads them through a separate read-only endpoint that does
-            not record you.
+            <strong>What we use it for:</strong> only to display aggregate site activity and understand overall traffic.
+            We do not use it for advertising profiles, cross-site tracking or automated decisions. Depending on your
+            jurisdiction, we treat this as operational measurement of aggregate traffic based on legitimate interests;
+            you may object using the contact details below.
           </li>
           <li>
-            <strong>Withdrawing consent:</strong> turning Analytics off in Cookie Settings deletes the visitor identifier
-            from your browser and stops future heartbeats. Your “online” status expires within about 50 seconds. Aggregate
-            counts already recorded cannot be attributed back to you and will not be reduced.
+            <strong>Optional analytics consent:</strong> the Analytics toggle in Cookie Settings is reserved for optional
+            analytics storage or third-party analytics scripts if we add them in future. No such service is active
+            today, so the toggle currently loads nothing. If we add one, we will update this policy and load it only
+            after obtaining any consent required by applicable law.
           </li>
         </ul>
-        <p>
-          If we add a third-party analytics service in the future, we will update this policy and the Cookie Policy and
-          will not load it before obtaining any consent required by applicable law.
-        </p>
       </section>
 
       <section id="advertising" className="prose-section">
@@ -314,9 +317,11 @@ export function PrivacyPolicyPage() {
           <li>complain to your local data protection authority.</li>
         </ul>
         <p>
-          You can change or withdraw analytics and advertising consent immediately through Cookie Settings. For other
-          requests, email <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a> with enough detail for us to understand
-          and verify your request. We aim to respond within a reasonable period. We cannot retrieve documents that were
+          You can change or withdraw optional analytics and advertising consent immediately through Cookie Settings. For
+          other requests, email <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a> with enough detail for us to
+          understand and verify your request. We aim to respond within a reasonable period. Cookie Settings does not
+          switch off the cookieless aggregate counters because they do not use cookies or device storage; if you object
+          to that aggregate measurement, contact us using the address above. We cannot retrieve documents that were
           processed temporarily and already deleted, and we cannot identify you from aggregate visit counts.
         </p>
       </section>

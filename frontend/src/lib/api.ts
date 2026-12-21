@@ -61,7 +61,7 @@ function normalizeStats(data: Partial<SiteStats> | null | undefined): SiteStats 
   };
 }
 
-/** Public read-only counters. Does not create an identifier or record a visit. */
+/** Public read-only counters. Does not record a visit. */
 export async function fetchStats(): Promise<SiteStats> {
   const response = await fetch('/api/stats', { headers: { Accept: 'application/json' } });
   if (!response.ok) throw new ApiError('Statistics are not available right now.', response.status);
@@ -69,14 +69,15 @@ export async function fetchStats(): Promise<SiteStats> {
 }
 
 /**
- * Heartbeat + optional visit count for the live statistics shown on the home page.
- * Only call this after the visitor has opted in to analytics consent.
+ * Cookieless heartbeat + optional visit count for the live statistics shown on
+ * the home page. The server derives a temporary in-memory key from the request;
+ * no cookie or browser-stored identifier is created.
  */
-export async function sendPresence(visitorId: string, visit: boolean): Promise<SiteStats> {
+export async function sendPresence(visit: boolean): Promise<SiteStats> {
   const response = await fetch('/api/presence', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-    body: JSON.stringify({ visitorId, visit }),
+    body: JSON.stringify({ visit }),
   });
   if (!response.ok) throw new ApiError('Statistics are not available right now.', response.status);
   return normalizeStats((await response.json()) as Partial<SiteStats>);

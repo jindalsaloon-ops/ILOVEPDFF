@@ -30,13 +30,11 @@ import {
   type ToolMeta,
 } from '../data/tools';
 import { useSite } from '../context/SiteContext';
-import { useConsent } from '../context/ConsentContext';
 import { ToolCard } from '../components/ToolCard';
 import { Faq, type FaqItem } from '../components/Faq';
 import { AdSlot } from '../components/AdSlot';
 import { cx } from '../lib/format';
-import { fetchStats, sendPresence, type SiteStats } from '../lib/api';
-import { getVisitorId } from '../lib/consent';
+import { sendPresence, type SiteStats } from '../lib/api';
 
 const VALID_CATEGORIES = new Set([...CATEGORIES.map((category) => category.id), 'all']);
 
@@ -67,7 +65,7 @@ const PRIVACY_POINTS = [
   {
     icon: ShieldCheck,
     title: 'No accounts or third-party trackers',
-    text: 'No signup and no third-party analytics or advertising scripts today. Optional first-party visitor stats run only with your consent.',
+    text: 'No signup and no third-party analytics or advertising scripts today. Live visitor totals are cookieless and aggregate.',
   },
   {
     icon: CloudOff,
@@ -101,68 +99,44 @@ function matchesQuery(tool: ToolMeta, query: string): boolean {
 
 export function HomePage() {
   const { config } = useSite();
-  const { consent, openSettings } = useConsent();
-  const analyticsAllowed = consent?.analytics === true;
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
   const skipNextScrollRef = useRef(false);
   const [stats, setStats] = useState<SiteStats | null>(null);
 
-  // Public totals are visible to everyone through the read-only /api/stats
-  // endpoint. Only visitors who opted in to Analytics send a heartbeat and are
-  // counted (one visit per browser every 30 minutes, heartbeat every 20s).
+  // Cookieless live counters: every visitor's browser sends a small heartbeat
+  // (one visit counted per visitor every 30 minutes, heartbeat every 20s). The
+  // server keeps only a temporary in-memory key and aggregate numbers; no
+  // cookie or browser-stored identifier is created.
   useEffect(() => {
     let cancelled = false;
-    let timer = 0;
+    let visitPending = true;
 
-    const refreshPublicStats = () => {
+    const beat = () => {
       if (document.visibilityState === 'hidden') return;
-      fetchStats()
+      sendPresence(visitPending)
         .then((next) => {
+          visitPending = false;
           if (!cancelled) setStats(next);
         })
         .catch(() => {
-          /* keep the previous numbers if a request fails */
+          /* keep the previous numbers if a heartbeat fails */
         });
     };
 
-    let beat: () => void = () => {};
-
     const onVisibility = () => {
-      if (document.visibilityState === 'visible') {
-        if (analyticsAllowed) beat();
-        else refreshPublicStats();
-      }
+      if (document.visibilityState === 'visible') beat();
     };
 
-    if (analyticsAllowed) {
-      const visitorId = getVisitorId();
-      let visitPending = true;
-      beat = () => {
-        if (document.visibilityState === 'hidden') return;
-        sendPresence(visitorId, visitPending)
-          .then((next) => {
-            visitPending = false;
-            if (!cancelled) setStats(next);
-          })
-          .catch(() => {
-            /* keep the previous numbers if a heartbeat fails */
-          });
-      };
-      beat();
-      timer = window.setInterval(beat, 20_000);
-    } else {
-      refreshPublicStats();
-      timer = window.setInterval(refreshPublicStats, 30_000);
-    }
-
+    beat();
+    const timer = window.setInterval(beat, 20_000);
     document.addEventListener('visibilitychange', onVisibility);
     return () => {
       cancelled = true;
       window.clearInterval(timer);
       document.removeEventListener('visibilitychange', onVisibility);
     };
-  }, [analyticsAllowed]);
+  }, []);
 
   const rawCategory = searchParams.get('category') || 'all';
   const category = (VALID_CATEGORIES.has(rawCategory) ? rawCategory : 'all') as CategoryId | 'all';
@@ -225,6 +199,11 @@ export function HomePage() {
     {
       question: 'How large can my files be?',
       answer: `Each file can be up to ${config.maxFileSizeMb} MB. That limit applies to every tool.`,
+    },
+    {
+      question: 'How do the live visitor counters work?',
+      answer:
+        'The home page shows online now, visits today and total visits using first-party, cookieless counting. Your browser sends a small heartbeat so the server can count active visitors with a temporary in-memory key; no cookie or visitor identifier is stored on your device, and only aggregate totals are saved.',
     },
     {
       question: 'Do I need an account?',
@@ -290,14 +269,7 @@ export function HomePage() {
               </span>
             </div>
             <p className="live-stats-note">
-              {analyticsAllowed ? (
-                <>You’re counted in these live totals. You can change this any time in </>
-              ) : (
-                <>Live totals are visible to everyone, but your visit is not counted until analytics is enabled. </>
-              )}
-              <button type="button" className="live-stats-settings" onClick={openSettings}>
-                {analyticsAllowed ? 'Cookie Settings' : 'Enable analytics'}
-              </button>
+              Cookieless live totals — counted without cookies or browser-stored identifiers.
             </p>
           </div>
 

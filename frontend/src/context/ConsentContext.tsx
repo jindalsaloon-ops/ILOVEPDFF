@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
-  clearVisitorId,
+  clearLegacyVisitorId,
   readConsent,
   writeConsent,
   type ConsentDraft,
@@ -40,10 +40,9 @@ export function ConsentProvider({ children }: { children: ReactNode }) {
   const [settingsOpen, setSettingsOpen] = useState(false);
 
   useEffect(() => {
-    const stored = readConsent();
-    setConsent(stored);
-    // A visitor id from an older build must not survive without opt-in.
-    if (!stored?.analytics) clearVisitorId();
+    setConsent(readConsent());
+    // Remove the random analytics id that older builds stored.
+    clearLegacyVisitorId();
     setReady(true);
   }, []);
 
