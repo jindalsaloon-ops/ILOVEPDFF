@@ -161,6 +161,20 @@ Set `APP_BIND=0.0.0.0` in `.env` and run `docker compose up -d`. The site will t
 
 ---
 
+## Cloudflare Pages + Tunnel (frontend in the cloud, API on this PC)
+
+The React frontend can be hosted free on Cloudflare Pages while the Express API and Stirling PDF engine keep running locally in Docker:
+
+- **Pages project root:** `frontend`
+- **Build command:** `npm run build`
+- **Build output directory:** `dist`
+- **Environment variables:** `NODE_VERSION=22` and `API_ORIGIN=<public HTTPS tunnel URL to 127.0.0.1:3000>`
+- **Production branch:** `main`
+
+`frontend/functions/api/[[path]].js` is a Pages Function that streams every `/api/*` request to `API_ORIGIN`, so the browser only talks to the Pages domain. Start the local API and expose it with `powershell -ExecutionPolicy Bypass -File .\scripts\cloudflare-tunnel.ps1` (free Cloudflare quick tunnel), then put the printed `https://*.trycloudflare.com` URL into `API_ORIGIN` and redeploy. A quick-tunnel URL changes when the tunnel restarts; for a permanent backend URL use a named Cloudflare Tunnel on your own domain, or Tailscale Funnel (`https://<machine>.<tailnet>.ts.net`).
+
+SEO files (`robots.txt`, `sitemap.xml`, Open Graph image and canonical/OG tags in `index.html`) currently point to `https://ilovepdff.pages.dev`. When a custom domain is connected, update those URLs, `SITE_URL` in `frontend/src/App.tsx` (or set `VITE_SITE_URL`), and `Sitemap:` in `robots.txt`.
+
 ## Configuration
 
 Copy `.env.example` to `.env` and edit as needed. All values are optional.
